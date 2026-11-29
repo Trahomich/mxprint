@@ -11,9 +11,20 @@ function blankCanvas(height) {
   return { c, ctx }
 }
 
-export function imageCanvas(img) {
-  const { c, ctx } = blankCanvas((img.height * WIDTH) / img.width)
-  ctx.drawImage(img, 0, 0, c.width, c.height)
+// rotate: 0/90/180/270. scale: % of the printable width. align: left/center/right.
+export function imageCanvas(img, { rotate = 0, scale = 100, align = 'center' } = {}) {
+  const sideways = rotate % 180 !== 0
+  const srcW = sideways ? img.height : img.width
+  const srcH = sideways ? img.width : img.height
+  const w = Math.max(1, Math.round((WIDTH * scale) / 100))
+  const h = (srcH * w) / srcW
+  const { c, ctx } = blankCanvas(h)
+  const x = align === 'left' ? 0 : align === 'right' ? WIDTH - w : (WIDTH - w) / 2
+  ctx.translate(x + w / 2, h / 2)
+  ctx.rotate((rotate * Math.PI) / 180)
+  // After rotating, the image's own width runs along the rotated axis.
+  const [dw, dh] = sideways ? [h, w] : [w, h]
+  ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh)
   return c
 }
 

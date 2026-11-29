@@ -35,12 +35,20 @@ button {
   min-height: 44px;
 }
 
-/* Paper look: the preview is always black on white, whatever the theme. */
-.preview {
-  width: 384px;
+/* Paper look: always black on white, whatever the theme. 384 dots = 48 mm, paper is 57 mm. */
+.paper {
+  width: 456px;
   max-width: 100%;
+  box-sizing: border-box;
+  padding: 16px 36px;
   background: #fff;
-  border: 1px solid #ccc;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.preview {
+  display: block;
+  width: 100%;
+  outline: 1px dashed #bbb;
   image-rendering: pixelated;
 }
 

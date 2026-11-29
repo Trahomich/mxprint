@@ -1,9 +1,12 @@
 <script>
   import { buildJob } from './lib/protocol.js'
-  import { connect, isSupported } from './lib/printer.js'
+  import { pick, connect, isSupported } from './lib/printer.js'
   import { imageCanvas, textCanvas, toBits, drawBits } from './lib/image.js'
 
   let printer = $state(null)
+  // Device picked in this tab: reconnecting it needs no chooser. The name survives reloads.
+  let device = $state.raw(null)
+  let savedName = $state(localStorage.getItem('printerName'))
   let busy = $state(false)
   let progress = $state(0)
   let logLines = $state([])
@@ -16,28 +19,36 @@
   let align = $state('left')
   let dither = $state(true)
   let brightness = $state(0)
-  // Defaults from the app's MX06 table (MX10 is treated as MX06), "middle" level, scale 0..200.
-  let densityImage = $state(180)
-  let densityText = $state(130)
+  // 0..200. Drives both density (F2) and energy (AF): the app changes both per level, and the
+  // MX10 showed no change with F2 alone. 130 is close to the app's text "middle" (F2 130, AF 15000).
+  let darkness = $state(130)
+  let rotate = $state(0)
+  let scale = $state(100)
+  let place = $state('center')
   let chunkSize = $state(50)
   let delayMs = $state(30)
 
   let preview
-  let result = null
+  let result = $state.raw(null)
 
   const log = (msg) => (logLines = [...logLines.slice(-30), msg])
 
   $effect(() => {
-    const source = mode === 'image' ? img && imageCanvas(img) : text && textCanvas(text, { size, bold, align })
+    const source = mode === 'image' ? img && imageCanvas(img, { rotate, scale, align: place }) : text && textCanvas(text, { size, bold, align })
     if (!source) return
     // Dithering makes text edges grainy, so text uses a plain threshold.
-    result = toBits(source, { dither: mode === 'image' && dither, brightness })
-    drawBits(preview, result)
+    // Draw from a local: reading `result` here would make the effect depend on what it writes.
+    const bits = toBits(source, { dither: mode === 'image' && dither, brightness })
+    drawBits(preview, bits)
+    result = bits
   })
 
-  async function onConnect() {
+  async function onConnect(other = false) {
     try {
-      printer = await connect({ log, onDisconnect: () => ((printer = null), log('Desconectada')) })
+      if (other || !device) device = await pick(other ? undefined : savedName)
+      printer = await connect(device, { log, onDisconnect: () => ((printer = null), log('Desconectada')) })
+      savedName = device.name
+      localStorage.setItem('printerName', device.name)
     } catch (e) {
       log(`Error al conectar: ${e.message}`)
     }
@@ -54,11 +65,10 @@
     busy = true
     progress = 0
     try {
-      const job =
-        mode === 'image'
-          ? buildJob(result.bits, result.height, { density: densityImage, energy: 10000 })
-          : buildJob(result.bits, result.height, { density: densityText, energy: 15000 })
-      log(`Enviando ${result.height} líneas (${job.length} bytes)`)
+      // 0 -> 6000, 130 -> 15100, 200 -> 20000 (the app's max).
+      const energy = 6000 + darkness * 70
+      const job = buildJob(result.bits, result.height, { density: darkness, energy })
+      log(`Enviando ${result.height} líneas (${job.length} bytes), densidad ${darkness}, energía ${energy}`)
       await printer.send(job, { chunkSize, delayMs, onProgress: (p) => (progress = p) })
       log('Enviado')
     } catch (e) {
@@ -83,7 +93,12 @@
       <span>Conectada: <b>{printer.name}</b></span>
       <button onclick={() => printer.disconnect()}>Desconectar</button>
     {:else}
-      <button onclick={onConnect} disabled={!isSupported()}>Conectar impresora</button>
+      {#if savedName}
+        <button onclick={() => onConnect()} disabled={!isSupported()}>{device ? 'Reconectar' : 'Conectar'} a {savedName}</button>
+        <button onclick={() => onConnect(true)} disabled={!isSupported()}>Otra impresora</button>
+      {:else}
+        <button onclick={() => onConnect(true)} disabled={!isSupported()}>Conectar impresora</button>
+      {/if}
     {/if}
   </section>
 
@@ -96,6 +111,15 @@
     <section>
       <input type="file" accept="image/*" onchange={(e) => loadFile(e.currentTarget.files[0])} />
       <small>También puedes pegar una imagen con Cmd+V.</small>
+      <div class="row">
+        <button onclick={() => (rotate = (rotate + 90) % 360)}>Rotar 90°</button>
+        <label>Tamaño <input type="range" min="10" max="100" bind:value={scale} /> {scale}%</label>
+        <select bind:value={place}>
+          <option value="left">Izquierda</option>
+          <option value="center">Centro</option>
+          <option value="right">Derecha</option>
+        </select>
+      </div>
     </section>
   {:else}
     <section>
@@ -115,14 +139,14 @@
   <section class="row">
     {#if mode === 'image'}<label><input type="checkbox" bind:checked={dither} /> Tramado (fotos)</label>{/if}
     <label>Brillo <input type="range" min="-100" max="100" bind:value={brightness} /></label>
-    {#if mode === 'image'}
-      <label>Oscuridad <input type="range" min="0" max="200" step="10" bind:value={densityImage} /> {densityImage}</label>
-    {:else}
-      <label>Oscuridad <input type="range" min="0" max="200" step="10" bind:value={densityText} /> {densityText}</label>
-    {/if}
+    <label>Oscuridad <input type="range" min="0" max="200" step="10" bind:value={darkness} /> {darkness}</label>
   </section>
 
-  <canvas bind:this={preview} class="preview" width="384" height="1"></canvas>
+  <!-- 57 mm paper, 48 mm (384 dots) printable in the middle. -->
+  <div class="paper">
+    <canvas bind:this={preview} class="preview" width="384" height="1"></canvas>
+  </div>
+  {#if result}<small>{(result.height / 8).toFixed(0)} mm de papel</small>{/if}
 
   <section class="row">
     <button onclick={onPrint} disabled={!printer || busy}>Imprimir</button>

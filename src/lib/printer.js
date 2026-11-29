@@ -13,17 +13,24 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 export const isSupported = () => 'bluetooth' in navigator
 
-export async function connect({ log, onDisconnect }) {
-  const device = await navigator.bluetooth.requestDevice({
-    // Names vary in case ("mx10" vs "MX10") and namePrefix is case-sensitive, so list everything.
-    acceptAllDevices: true,
+// Opens Chrome's chooser. With a name, only that printer is listed (exact, case-sensitive match).
+// Chrome has no stable way to reconnect without the chooser after a reload, so this is one click.
+export function pick(name) {
+  return navigator.bluetooth.requestDevice({
+    // Without a name list everything: names vary in case ("mx10" vs "MX10").
+    ...(name ? { filters: [{ name }] } : { acceptAllDevices: true }),
     optionalServices: SERVICES,
   })
+}
+
+// Works for a fresh device and for reconnecting the same device object (no chooser).
+export async function connect(device, { log, onDisconnect }) {
   let connected = true
-  device.addEventListener('gattserverdisconnected', () => {
+  // Assigned, not added, so reconnecting the same device doesn't stack handlers.
+  device.ongattserverdisconnected = () => {
     connected = false
     onDisconnect()
-  })
+  }
   const server = await device.gatt.connect()
 
   // Same rule as the app: first char with write and no read, first char with notify.
@@ -51,7 +58,7 @@ export async function connect({ log, onDisconnect }) {
     writer.properties.writeWithoutResponse ? writer.writeValueWithoutResponse(bytes) : writer.writeValue(bytes)
   const write = (bytes) => (queue = queue.then(() => rawWrite(bytes)))
 
-  notifier.addEventListener('characteristicvaluechanged', async (e) => {
+  notifier.oncharacteristicvaluechanged = async (e) => {
     const bytes = new Uint8Array(e.target.value.buffer)
     const h = hex(bytes).toLowerCase()
     if (h === FLOW_PAUSE) paused = true
@@ -61,7 +68,7 @@ export async function connect({ log, onDisconnect }) {
       write(await signResponse([...bytes.slice(6, 16)]))
       log('Firma enviada a la impresora')
     } else log(`← ${h}`)
-  })
+  }
   await notifier.startNotifications()
   await write(Uint8Array.from(cmd.status()))
 
