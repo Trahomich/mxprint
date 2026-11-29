@@ -55,7 +55,7 @@ func placeImage(src image.Image, deg, scale int, align string) *image.RGBA {
 	src = rotate(src, deg)
 	b := src.Bounds()
 	w := max(1, Width*scale/100)
-	h := b.Dy() * w / b.Dx()
+	h := max(1, b.Dy()*w/b.Dx())
 	x := (Width - w) / 2
 	switch align {
 	case "left":
@@ -89,6 +89,20 @@ func renderText(text string, size float64, bold bool, align string) (*image.RGBA
 	for _, para := range strings.Split(text, "\n") {
 		line := ""
 		for _, word := range strings.Fields(para) {
+			// Break tokens wider than the paper (long URLs) instead of clipping them.
+			for measure(word) > Width {
+				r := []rune(word)
+				n := 1
+				for n < len(r) && measure(string(r[:n+1])) <= Width {
+					n++
+				}
+				if line != "" {
+					lines = append(lines, line)
+					line = ""
+				}
+				lines = append(lines, string(r[:n]))
+				word = string(r[n:])
+			}
 			test := word
 			if line != "" {
 				test = line + " " + word

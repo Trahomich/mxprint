@@ -8,6 +8,8 @@
   let device = $state.raw(null)
   let savedName = $state(localStorage.getItem('printerName'))
   let busy = $state(false)
+  let connecting = $state(false)
+  let dragging = $state(false)
   let progress = $state(0)
   let logLines = $state([])
 
@@ -34,8 +36,13 @@
   const log = (msg) => (logLines = [...logLines.slice(-30), msg])
 
   $effect(() => {
-    const source = mode === 'image' ? img && imageCanvas(img, { rotate, scale, align: place }) : text && textCanvas(text, { size, bold, align })
-    if (!source) return
+    const source = mode === 'image' ? img && imageCanvas(img, { rotate, scale, align: place }) : text && textCanvas(text, { size: Math.min(120, Math.max(12, size || 32)), bold, align })
+    if (!source) {
+      // Nothing to print: drop the old result so Imprimir can't send stale content.
+      preview.height = 1
+      result = null
+      return
+    }
     // Dithering makes text edges grainy, so text uses a plain threshold.
     // Draw from a local: reading `result` here would make the effect depend on what it writes.
     const bits = toBits(source, { dither: mode === 'image' && dither, brightness })
@@ -44,6 +51,7 @@
   })
 
   async function onConnect(other = false) {
+    connecting = true
     try {
       if (other || !device) device = await pick(other ? undefined : savedName)
       printer = await connect(device, { log, onDisconnect: () => ((printer = null), log('Desconectada')) })
@@ -51,13 +59,19 @@
       localStorage.setItem('printerName', device.name)
     } catch (e) {
       log(`Error al conectar: ${e.message}`)
+    } finally {
+      connecting = false
     }
   }
 
   async function loadFile(file) {
     if (!file?.type.startsWith('image/')) return
-    img = await createImageBitmap(file)
-    mode = 'image'
+    try {
+      img = await createImageBitmap(file)
+      mode = 'image'
+    } catch {
+      log(`No se puede leer la imagen ${file.name}`)
+    }
   }
 
   async function onPrint() {
@@ -81,90 +95,134 @@
 
 <svelte:window onpaste={(e) => loadFile(e.clipboardData?.files[0])} />
 
-<main>
-  <h1>Mini impresora</h1>
-
-  {#if !isSupported()}
-    <p class="warn">Este navegador no tiene Bluetooth web. Usa Chrome o Edge (en iPhone, Bluefy).</p>
-  {/if}
-
-  <section class="row">
-    {#if printer}
-      <span>Conectada: <b>{printer.name}</b></span>
-      <button onclick={() => printer.disconnect()}>Desconectar</button>
-    {:else}
-      {#if savedName}
-        <button onclick={() => onConnect()} disabled={!isSupported()}>{device ? 'Reconectar' : 'Conectar'} a {savedName}</button>
-        <button onclick={() => onConnect(true)} disabled={!isSupported()}>Otra impresora</button>
-      {:else}
-        <button onclick={() => onConnect(true)} disabled={!isSupported()}>Conectar impresora</button>
-      {/if}
-    {/if}
-  </section>
-
-  <section class="row">
-    <label><input type="radio" bind:group={mode} value="image" /> Imagen</label>
-    <label><input type="radio" bind:group={mode} value="text" /> Texto</label>
-  </section>
-
-  {#if mode === 'image'}
-    <section>
-      <input type="file" accept="image/*" onchange={(e) => loadFile(e.currentTarget.files[0])} />
-      <small>También puedes pegar una imagen con Cmd+V.</small>
-      <div class="row">
-        <button onclick={() => (rotate = (rotate + 90) % 360)}>Rotar 90°</button>
-        <label>Tamaño <input type="range" min="10" max="100" bind:value={scale} /> {scale}%</label>
-        <select bind:value={place}>
-          <option value="left">Izquierda</option>
-          <option value="center">Centro</option>
-          <option value="right">Derecha</option>
-        </select>
-      </div>
-    </section>
-  {:else}
-    <section>
-      <textarea rows="4" bind:value={text}></textarea>
-      <div class="row">
-        <label>Tamaño <input type="number" min="12" max="120" bind:value={size} /></label>
-        <label><input type="checkbox" bind:checked={bold} /> Negrita</label>
-        <select bind:value={align}>
-          <option value="left">Izquierda</option>
-          <option value="center">Centro</option>
-          <option value="right">Derecha</option>
-        </select>
-      </div>
-    </section>
-  {/if}
-
-  <section class="row">
-    {#if mode === 'image'}<label><input type="checkbox" bind:checked={dither} /> Tramado (fotos)</label>{/if}
-    <label>Brillo <input type="range" min="-100" max="100" bind:value={brightness} /></label>
-    <label>Oscuridad <input type="range" min="0" max="200" step="10" bind:value={darkness} /> {darkness}</label>
-  </section>
-
-  <!-- 57 mm paper, 48 mm (384 dots) printable in the middle. -->
-  <div class="paper">
-    <canvas bind:this={preview} class="preview" width="384" height="1"></canvas>
+<header>
+  <div class="brand">
+    <img src="/favicon.svg" alt="" width="32" height="32" />
+    <div>
+      <h1>mxprint</h1>
+      <p>Imprime en tu mini impresora térmica, sin la app.</p>
+    </div>
   </div>
-  {#if result}<small>{(result.height / 8).toFixed(0)} mm de papel</small>{/if}
 
-  <section class="row">
-    <button onclick={onPrint} disabled={!printer || busy}>Imprimir</button>
-    {#if busy}<progress value={progress}></progress>{/if}
+  <div class="connection">
+    {#if printer}
+      <span class="status on"><i></i>{printer.name}</span>
+      <button class="ghost" onclick={() => printer.disconnect()}>Desconectar</button>
+    {:else if savedName}
+      <button class="ghost" onclick={() => onConnect(true)} disabled={!isSupported() || connecting}>Otra</button>
+      <button class="primary" onclick={() => onConnect()} disabled={!isSupported() || connecting}>
+        {connecting ? 'Conectando…' : `${device ? 'Reconectar' : 'Conectar'} ${savedName}`}
+      </button>
+    {:else}
+      <button class="primary" onclick={() => onConnect(true)} disabled={!isSupported() || connecting}>
+        {connecting ? 'Conectando…' : 'Conectar impresora'}
+      </button>
+    {/if}
+  </div>
+</header>
+
+{#if !isSupported()}
+  <p class="warn">Este navegador no tiene Bluetooth web. Usa Chrome o Edge (en iPhone, el navegador Bluefy).</p>
+{/if}
+
+<main>
+  <section class="card controls">
+    <div class="tabs" role="radiogroup" aria-label="Qué imprimir">
+      <label class:active={mode === 'image'}><input type="radio" bind:group={mode} value="image" /> Imagen</label>
+      <label class:active={mode === 'text'}><input type="radio" bind:group={mode} value="text" /> Texto</label>
+    </div>
+
+    {#if mode === 'image'}
+      <label
+        class="drop"
+        class:over={dragging}
+        ondragover={(e) => (e.preventDefault(), (dragging = true))}
+        ondragleave={() => (dragging = false)}
+        ondrop={(e) => (e.preventDefault(), (dragging = false), loadFile(e.dataTransfer?.files[0]))}
+      >
+        <input type="file" accept="image/*" onchange={(e) => loadFile(e.currentTarget.files[0])} />
+        <b>{img ? 'Cambiar imagen' : 'Elige una imagen'}</b>
+        <span>o arrástrala aquí, o pégala con ⌘V</span>
+      </label>
+
+      <div class="field">
+        <span>Tamaño <output>{scale}%</output></span>
+        <input type="range" min="10" max="100" bind:value={scale} />
+      </div>
+      <div class="field inline">
+        <div class="segmented" role="radiogroup" aria-label="Posición">
+          {#each [['left', 'Izquierda'], ['center', 'Centro'], ['right', 'Derecha']] as [value, label]}
+            <label class:active={place === value}><input type="radio" bind:group={place} {value} />{label}</label>
+          {/each}
+        </div>
+        <button class="ghost" onclick={() => (rotate = (rotate + 90) % 360)}>↻ Rotar</button>
+      </div>
+      <label class="check"><input type="checkbox" bind:checked={dither} /> Tramado <small>(mejor para fotos)</small></label>
+    {:else}
+      <textarea rows="5" bind:value={text} placeholder="Escribe algo…"></textarea>
+      <div class="field">
+        <span>Tamaño de letra <output>{size}px</output></span>
+        <input type="range" min="12" max="120" bind:value={size} />
+      </div>
+      <div class="field inline">
+        <div class="segmented" role="radiogroup" aria-label="Alineación">
+          {#each [['left', 'Izquierda'], ['center', 'Centro'], ['right', 'Derecha']] as [value, label]}
+            <label class:active={align === value}><input type="radio" bind:group={align} {value} />{label}</label>
+          {/each}
+        </div>
+        <label class="check"><input type="checkbox" bind:checked={bold} /> Negrita</label>
+      </div>
+    {/if}
+
+    <hr />
+
+    <div class="field">
+      <span>Brillo <output>{brightness > 0 ? '+' : ''}{brightness}</output></span>
+      <input type="range" min="-100" max="100" bind:value={brightness} />
+    </div>
+    <div class="field">
+      <span>Oscuridad <output>{darkness}</output></span>
+      <input type="range" min="0" max="200" step="10" bind:value={darkness} />
+    </div>
+
+    <details>
+      <summary>Avanzado</summary>
+      <div class="field">
+        <span>Bytes por envío</span>
+        <select bind:value={chunkSize}>
+          <option value={20}>20 (lento, seguro)</option>
+          <option value={50}>50 (como la app original)</option>
+          <option value={100}>100</option>
+          <option value={180}>180</option>
+        </select>
+      </div>
+      <div class="field">
+        <span>Pausa entre envíos <output>{delayMs} ms</output></span>
+        <input type="range" min="0" max="200" step="5" bind:value={delayMs} />
+      </div>
+      {#if logLines.length}<pre class="log">{logLines.join('\n')}</pre>{/if}
+    </details>
   </section>
 
-  <details>
-    <summary>Avanzado</summary>
-    <label>Bytes por envío
-      <select bind:value={chunkSize}>
-        <option value={20}>20 (lento, seguro)</option>
-        <option value={50}>50 (como la app original)</option>
-        <option value={100}>100</option>
-        <option value={180}>180</option>
-      </select>
-    </label>
-    <label>Pausa entre envíos (ms) <input type="number" min="0" max="200" bind:value={delayMs} /></label>
-  </details>
+  <section class="output">
+    <div class="printer">
+      <div class="slot"></div>
+      <!-- 57 mm paper, 48 mm (384 dots) printable in the middle. -->
+      <div class="paper" class:empty={!result}>
+        <canvas bind:this={preview} class="preview" width="384" height="1"></canvas>
+        {#if !result}<p>{mode === 'image' ? 'Elige una imagen para verla aquí' : 'Escribe algo para verlo aquí'}</p>{/if}
+      </div>
+    </div>
 
-  <pre class="log">{logLines.join('\n')}</pre>
+    <button class="primary print" onclick={onPrint} disabled={!printer || busy || !result}>
+      {#if busy}
+        Imprimiendo… {Math.round(progress * 100)}%
+        <span class="bar" style:width="{progress * 100}%"></span>
+      {:else}
+        Imprimir{#if result}<small>{Math.max(1, Math.round(result.height / 8))} mm de papel</small>{/if}
+      {/if}
+    </button>
+    {#if !printer && result}<p class="hint">Conecta la impresora para imprimir.</p>{/if}
+    {#if logLines.length}<p class="hint">{logLines.at(-1)}</p>{/if}
+  </section>
 </main>

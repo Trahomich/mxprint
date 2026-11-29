@@ -1,0 +1,68 @@
+# Builds mxprint for every platform and publishes a GitHub Release.
+# Trigger: push a tag like cli/v0.1.0   (git tag cli/v0.1.0 && git push origin cli/v0.1.0)
+name: Release CLI
+
+on:
+  push:
+    tags: ["cli/v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        include:
+          # macOS needs cgo (CoreBluetooth), so it must build on a Mac.
+          - { os: macos-latest, goos: darwin, goarch: arm64, cgo: "1" }
+          - { os: macos-latest, goos: darwin, goarch: amd64, cgo: "1" }
+          - { os: ubuntu-latest, goos: linux, goarch: amd64, cgo: "0" }
+          - { os: ubuntu-latest, goos: linux, goarch: arm64, cgo: "0" }
+          - { os: ubuntu-latest, goos: windows, goarch: amd64, cgo: "0" }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: cli
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: cli/go.mod
+          cache-dependency-path: cli/go.sum
+      - run: go test ./...
+      - name: Build
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: ${{ matrix.cgo }}
+        run: |
+          name="mxprint-${GOOS}-${GOARCH}"
+          if [ "$GOOS" = windows ]; then name="$name.exe"; fi
+          go build -trimpath -ldflags "-s -w -X main.version=${GITHUB_REF_NAME#cli/}" -o "../dist/$name" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mxprint-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: dist/*
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: cd dist && sha256sum * > checksums.txt
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "mxprint ${GITHUB_REF_NAME#cli/}" \
+            --notes "Unsigned binaries. On macOS read the install notes in cli/README.md (Gatekeeper and Bluetooth permission)."

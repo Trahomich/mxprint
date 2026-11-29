@@ -35,7 +35,16 @@ export function textCanvas(text, { size = 32, bold = false, align = 'left' } = {
   const lines = []
   for (const para of text.split('\n')) {
     let line = ''
-    for (const word of para.split(' ')) {
+    for (let word of para.split(' ')) {
+      // Break tokens wider than the paper (long URLs) instead of clipping them.
+      while (measure.measureText(word).width > WIDTH) {
+        let n = 1
+        while (n < word.length && measure.measureText(word.slice(0, n + 1)).width <= WIDTH) n++
+        if (line) lines.push(line)
+        lines.push(word.slice(0, n))
+        line = ''
+        word = word.slice(n)
+      }
       const test = line ? `${line} ${word}` : word
       if (line && measure.measureText(test).width > WIDTH) {
         lines.push(line)
@@ -65,7 +74,8 @@ export function toBits(canvas, { dither = true, brightness = 0 } = {}) {
     // Transparent pixels count as white paper.
     const a = data[p + 3] / 255
     const g = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2]
-    gray[i] = g * a + 255 * (1 - a) + brightness * 1.28
+    // Clamped: out-of-range values would leak huge errors into the dithering.
+    gray[i] = Math.max(0, Math.min(255, g * a + 255 * (1 - a) + brightness * 1.28))
   }
   const bits = new Uint8Array(width * height)
   for (let y = 0; y < height; y++) {

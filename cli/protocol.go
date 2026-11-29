@@ -1,7 +1,7 @@
 package main
 
 // "51 78" thermal printer protocol (MX10 and friends). Go port of src/lib/protocol.js,
-// see docs/fun-print-analysis.md. Packet: 51 78 CMD 00 LEN 00 DATA... CRC8(DATA) FF
+// see the Protocol section in the root README. Packet: 51 78 CMD 00 LEN 00 DATA... CRC8(DATA) FF
 
 import (
 	"crypto/hmac"

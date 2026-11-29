@@ -11,6 +11,7 @@ import (
 	"image/png"
 	"io"
 	"os"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -18,6 +19,9 @@ import (
 	_ "golang.org/x/image/webp"
 	"tinygo.org/x/bluetooth"
 )
+
+// Set at release build time with -ldflags "-X main.version=v0.1.0".
+var version = "dev"
 
 func main() {
 	text := flag.String("text", "", `text to print ("-" reads stdin) instead of an image`)
@@ -38,7 +42,12 @@ func main() {
 		fmt.Fprintln(os.Stderr, "usage: mxprint [flags] image.png | mxprint [flags] -text \"hola\"")
 		flag.PrintDefaults()
 	}
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println("mxprint", version)
+		return
+	}
 
 	if err := run(*text, *size, *bold, *align, *rot, *scale, *dither, *brightness, *darkness, *preview, *name, *chunk, *delay, *verbose); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
@@ -48,8 +57,8 @@ func main() {
 
 func run(text string, size float64, bold bool, align string, rot, scale int, dither bool, brightness, darkness int,
 	preview, name string, chunk int, delay time.Duration, verbose bool) error {
-	if darkness < 0 || darkness > 200 || scale < 1 || scale > 100 || rot%90 != 0 {
-		return errors.New("darkness 0..200, scale 1..100, rotate multiple of 90")
+	if darkness < 0 || darkness > 200 || scale < 1 || scale > 100 || rot%90 != 0 || chunk < 1 {
+		return errors.New("darkness 0..200, scale 1..100, rotate multiple of 90, chunk >= 1")
 	}
 
 	var canvas *image.RGBA
@@ -104,7 +113,7 @@ var (
 func printJob(name string, job []byte, chunk int, delay time.Duration, verbose bool) error {
 	adapter := bluetooth.DefaultAdapter
 	if err := adapter.Enable(); err != nil {
-		return fmt.Errorf("bluetooth (check macOS Bluetooth permission): %w", err)
+		return fmt.Errorf("bluetooth: %w%s", err, bluetoothHelp())
 	}
 
 	fmt.Printf("looking for %s...\n", name)
@@ -130,7 +139,8 @@ func printJob(name string, job []byte, chunk int, delay time.Duration, verbose b
 	select {
 	case result = <-found:
 	case <-time.After(time.Second): // belt and braces for the same race
-		return fmt.Errorf("%s not found: is it on and not connected to the web app or phone?", name)
+		return fmt.Errorf("%s not found. It may be off or asleep (these printers power off when idle), or\n"+
+			"busy with another connection: close the web app tab and the phone app. Then try again", name)
 	}
 
 	dev, err := adapter.Connect(result.Address, bluetooth.ConnectionParams{})
@@ -176,7 +186,11 @@ func printJob(name string, job []byte, chunk int, delay time.Duration, verbose b
 		case h == flowResume:
 			paused.Store(false)
 		case len(buf) >= 16 && buf[2] == 0xd6:
-			signs <- signResponse(buf[6:16])
+			// Never block the notification callback; only the first challenge is answered.
+			select {
+			case signs <- signResponse(buf[6:16]):
+			default:
+			}
 		case len(buf) > 2 && buf[2] == 0xa3:
 			select {
 			case statusReplies <- struct{}{}:
@@ -201,8 +215,11 @@ func printJob(name string, job []byte, chunk int, delay time.Duration, verbose b
 	// job: injected mid-job it would land inside a split packet and corrupt the image lines.
 	select {
 	case s := <-signs:
-		if err := write(s); err != nil {
-			return err
+		// 40 bytes: send in -chunk pieces, some links only take 20-byte writes.
+		for i := 0; i < len(s); i += chunk {
+			if err := write(s[i:min(i+chunk, len(s))]); err != nil {
+				return err
+			}
 		}
 		fmt.Println("signature sent")
 		time.Sleep(300 * time.Millisecond)
@@ -214,7 +231,11 @@ func printJob(name string, job []byte, chunk int, delay time.Duration, verbose b
 
 	fmt.Printf("connected, sending %d bytes\n", len(job))
 	for i := 0; i < len(job); i += chunk {
-		for paused.Load() {
+		// A printer that pauses and never resumes (or disconnects meanwhile) must not hang us.
+		for waited := time.Duration(0); paused.Load(); waited += 20 * time.Millisecond {
+			if waited > 15*time.Second {
+				return errors.New("printer paused the transfer and never resumed")
+			}
 			time.Sleep(20 * time.Millisecond)
 		}
 		if err := write(job[i:min(i+chunk, len(job))]); err != nil {
@@ -238,4 +259,23 @@ func printJob(name string, job []byte, chunk int, delay time.Duration, verbose b
 	fmt.Println("printed")
 	time.Sleep(500 * time.Millisecond)
 	return nil
+}
+
+// bluetoothHelp explains the usual cause when the adapter cannot start.
+func bluetoothHelp() string {
+	switch runtime.GOOS {
+	case "darwin":
+		return `
+
+macOS has not allowed Bluetooth for the app that runs mxprint (usually a timeout).
+Fix: System Settings > Privacy & Security > Bluetooth, turn on your terminal app
+(Terminal, iTerm, VS Code...), or add it with "+". Then restart that app and try again.`
+	case "linux":
+		return `
+
+Is BlueZ running and Bluetooth on? Try: systemctl status bluetooth; bluetoothctl power on`
+	}
+	return `
+
+Is Bluetooth turned on?`
 }

@@ -1,0 +1,25 @@
+# Publishes the web app to Surge.
+# Trigger: push a tag like web/v0.1.0   (git tag web/v0.1.0 && git push origin web/v0.1.0)
+# Needs the SURGE_TOKEN repo secret (get one with: bunx surge token).
+name: Release web
+
+on:
+  push:
+    tags: ["web/v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+      - run: bun run build
+      - run: bunx surge dist mxprint.surge.sh
+        env:
+          SURGE_TOKEN: ${{ secrets.SURGE_TOKEN }}

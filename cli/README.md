@@ -2,11 +2,56 @@
 
 Prints images and text on an MX10 mini thermal printer over Bluetooth LE, from the terminal.
 No browser, no phone app. It speaks the same "51 78" protocol as the web app in `../src`
-(reverse engineered from Fun Print, see `../docs/fun-print-analysis.md`).
+(reverse engineered from the Fun Print app, see the [protocol notes](../README.md#protocol)).
 
-## Build
+## Install
 
-Needs Go 1.27+ (see go.mod) on macOS (Linux and Windows should work too through `tinygo.org/x/bluetooth`, untested).
+Download the binary for your system from the
+[latest release](https://github.com/gecm0/mxprint/releases/latest):
+
+| System | File |
+|---|---|
+| macOS, Apple Silicon (M1 and later) | `mxprint-darwin-arm64` |
+| macOS, Intel | `mxprint-darwin-amd64` |
+| Linux x86-64 / ARM64 | `mxprint-linux-amd64` / `mxprint-linux-arm64` |
+| Windows | `mxprint-windows-amd64.exe` |
+
+On macOS, the quickest way (curl does not trigger Gatekeeper, see below):
+
+```sh
+curl -L -o mxprint https://github.com/gecm0/mxprint/releases/latest/download/mxprint-darwin-arm64
+chmod +x mxprint
+sudo mv mxprint /usr/local/bin/   # optional, to run it from anywhere
+mxprint -version
+```
+
+Linux and Windows builds compile but have not been tested with a printer yet.
+
+### macOS: "Apple could not verify mxprint"
+
+The binaries are **not signed or notarized by Apple** (that needs a paid Apple Developer account).
+If you download the file with a browser, macOS marks it as quarantined and refuses to run it.
+The tool cannot print any hint here, because macOS blocks it before it starts. Fix it once:
+
+```sh
+xattr -d com.apple.quarantine ./mxprint
+```
+
+Or try to run it, then go to System Settings > Privacy & Security and click **Open Anyway**.
+Downloading with `curl` as above avoids the problem entirely.
+
+### macOS: Bluetooth permission
+
+macOS gives Bluetooth access to the **app that runs mxprint** (Terminal, iTerm, VS Code...),
+not to mxprint itself. The first time, macOS should ask. If it does not, or you said no,
+mxprint stops with `bluetooth: timeout enabling CentralManager` and prints the fix:
+
+System Settings > Privacy & Security > Bluetooth > turn on your terminal app
+(or add it with **+**), then restart that app.
+
+## Build from source
+
+Needs Go 1.27+ (see go.mod). macOS builds need cgo (CoreBluetooth), so they must be built on a Mac.
 
 ```sh
 cd cli
@@ -14,9 +59,15 @@ go build -o mxprint .
 go test ./...   # protocol bytes vs. literal hex taken from the original app
 ```
 
-The first run asks macOS for Bluetooth permission. It is granted to the app that launches the
-command (Terminal, T3 Code...): System Settings > Privacy & Security > Bluetooth.
-Without it you get `timeout enabling CentralManager`.
+## Releases
+
+Push a tag and GitHub Actions (`.github/workflows/release-cli.yml`) builds every platform and
+publishes a release with checksums:
+
+```sh
+git tag cli/v0.1.0
+git push origin cli/v0.1.0
+```
 
 ## Usage
 
@@ -53,6 +104,7 @@ Text uses the Go fonts embedded in the binary: accents and ñ work, emoji do not
 | `-chunk` | 50 | Bytes per Bluetooth write |
 | `-delay` | 30ms | Pause after each write, same as the original app |
 | `-v` | false | Log every notification from the printer |
+| `-version` | | Print the version and exit |
 
 ## How it prints
 
@@ -70,9 +122,10 @@ Text uses the Go fonts embedded in the binary: accents and ñ work, emoji do not
 
 | Symptom | Cause / fix |
 |---|---|
-| `MX10 not found` | It only accepts one connection. Disconnect the web app (close the tab) and the phone app |
+| `MX10 not found` | It is off or asleep (it powers off when idle): turn it on. Or it is busy: it only accepts one connection, close the web app tab and the phone app |
 | Paper comes out blank | Paper roll loaded upside down: the thermal side must face the print head |
 | Paper feeds but lines are missing | Raise `-delay` (60ms) or lower `-chunk` (20) |
 | Too light / too dark | `-darkness`, 0..200 |
-| `timeout enabling CentralManager` | macOS Bluetooth permission missing, see Build |
+| `timeout enabling CentralManager` | macOS Bluetooth permission missing, see Install |
+| "Apple could not verify mxprint" | Unsigned binary in quarantine, see Install |
 | Anything else | Run with `-v` and look at what the printer answers |
