@@ -1,0 +1,56 @@
+:root {
+  font: 16px/1.5 system-ui, sans-serif;
+  color-scheme: light dark;
+}
+
+main {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+}
+
+button {
+  font: inherit;
+  padding: 8px 16px;
+  min-height: 44px;
+}
+
+/* Paper look: the preview is always black on white, whatever the theme. */
+.preview {
+  width: 384px;
+  max-width: 100%;
+  background: #fff;
+  border: 1px solid #ccc;
+  image-rendering: pixelated;
+}
+
+.warn {
+  color: #b00020;
+}
+
+.log {
+  font-size: 12px;
+  max-height: 160px;
+  overflow: auto;
+  white-space: pre-wrap;
+}
