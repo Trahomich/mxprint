@@ -8,7 +8,7 @@ on:
     tags: ["web/v*"]
 
 permissions:
-  contents: read
+  contents: write # release page
 
 jobs:
   deploy:
@@ -23,3 +23,10 @@ jobs:
       - run: bunx surge dist mxprint.surge.sh
         env:
           SURGE_TOKEN: ${{ secrets.SURGE_TOKEN }}
+      # Never "latest": the CLI download links use releases/latest.
+      - name: Release page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --latest=false \
+            --title "Web ${GITHUB_REF_NAME#web/}" --notes "Live at https://mxprint.surge.sh"
