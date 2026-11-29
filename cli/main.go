@@ -32,7 +32,6 @@ func main() {
 	preview := flag.String("preview", "", "write the 1-bit result to this PNG and do not print")
 	name := flag.String("name", "MX10", "printer Bluetooth name")
 	chunk := flag.Int("chunk", 50, "bytes per write")
-	ack := flag.Bool("ack", false, "write with response (slower, nothing gets dropped)")
 	verbose := flag.Bool("v", false, "log printer notifications")
 	delay := flag.Duration("delay", 30*time.Millisecond, "pause after each write (the app uses 30ms)")
 	flag.Usage = func() {
@@ -41,14 +40,14 @@ func main() {
 	}
 	flag.Parse()
 
-	if err := run(*text, *size, *bold, *align, *rot, *scale, *dither, *brightness, *darkness, *preview, *name, *chunk, *delay, *ack, *verbose); err != nil {
+	if err := run(*text, *size, *bold, *align, *rot, *scale, *dither, *brightness, *darkness, *preview, *name, *chunk, *delay, *verbose); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
 	}
 }
 
 func run(text string, size float64, bold bool, align string, rot, scale int, dither bool, brightness, darkness int,
-	preview, name string, chunk int, delay time.Duration, ack, verbose bool) error {
+	preview, name string, chunk int, delay time.Duration, verbose bool) error {
 	if darkness < 0 || darkness > 200 || scale < 1 || scale > 100 || rot%90 != 0 {
 		return errors.New("darkness 0..200, scale 1..100, rotate multiple of 90")
 	}
@@ -94,7 +93,7 @@ func run(text string, size float64, bold bool, align string, rot, scale int, dit
 		fmt.Printf("preview %s: %d lines, %d mm of paper\n", preview, height, height/8)
 		return png.Encode(out, bitsImage(bits, height))
 	}
-	return printJob(name, buildJob(bits, height, darkness), chunk, delay, ack, verbose)
+	return printJob(name, buildJob(bits, height, darkness), chunk, delay, verbose)
 }
 
 var (
@@ -102,7 +101,7 @@ var (
 	uuidNotify = bluetooth.New16BitUUID(0xae02)
 )
 
-func printJob(name string, job []byte, chunk int, delay time.Duration, ack, verbose bool) error {
+func printJob(name string, job []byte, chunk int, delay time.Duration, verbose bool) error {
 	adapter := bluetooth.DefaultAdapter
 	if err := adapter.Enable(); err != nil {
 		return fmt.Errorf("bluetooth (check macOS Bluetooth permission): %w", err)
@@ -189,13 +188,9 @@ func printJob(name string, job []byte, chunk int, delay time.Duration, ack, verb
 		return err
 	}
 
+	// ae01 only accepts write-without-response ("Write Not Permitted" otherwise).
 	write := func(p []byte) error {
-		var err error
-		if ack {
-			_, err = writer.Write(p)
-		} else {
-			_, err = writer.WriteWithoutResponse(p)
-		}
+		_, err := writer.WriteWithoutResponse(p)
 		return err
 	}
 

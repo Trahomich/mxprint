@@ -52,8 +52,11 @@ export async function connect(device, { log, onDisconnect }) {
   log(`Conectado a ${device.name}. Escritura ${writer.uuid}, avisos ${notifier.uuid}`)
 
   let paused = false
-  // Serialize writes: a signature reply can arrive while a print is being sent.
   let queue = Promise.resolve()
+  // A signature written mid-job would land inside a split packet and corrupt the image lines,
+  // so while sending it waits and goes out after the job.
+  let sending = false
+  let pendingSign = null
   const rawWrite = (bytes) =>
     writer.properties.writeWithoutResponse ? writer.writeValueWithoutResponse(bytes) : writer.writeValue(bytes)
   const write = (bytes) => (queue = queue.then(() => rawWrite(bytes)))
@@ -65,8 +68,12 @@ export async function connect(device, { log, onDisconnect }) {
     else if (h === FLOW_RESUME) paused = false
     else if (bytes[2] === 0xd6) {
       // Anti-clone challenge: 10 bytes starting at offset 6.
-      write(await signResponse([...bytes.slice(6, 16)]))
-      log('Firma enviada a la impresora')
+      const sign = await signResponse([...bytes.slice(6, 16)])
+      if (sending) pendingSign = sign
+      else {
+        write(sign)
+        log('Firma enviada a la impresora')
+      }
     } else log(`← ${h}`)
   }
   await notifier.startNotifications()
@@ -78,12 +85,22 @@ export async function connect(device, { log, onDisconnect }) {
     // The app waits 30 ms after every write (FlowWrite.mIntervalBetweenTwoPackage); without it
     // the printer drops lines and only feeds paper.
     async send(job, { chunkSize = 50, delayMs = 30, onProgress } = {}) {
-      for (let i = 0; i < job.length; i += chunkSize) {
-        while (paused && connected) await sleep(20)
-        if (!connected) throw new Error('La impresora se ha desconectado')
-        await write(job.slice(i, i + chunkSize))
-        await sleep(delayMs)
-        onProgress?.(Math.min(1, (i + chunkSize) / job.length))
+      sending = true
+      try {
+        for (let i = 0; i < job.length; i += chunkSize) {
+          while (paused && connected) await sleep(20)
+          if (!connected) throw new Error('La impresora se ha desconectado')
+          await write(job.slice(i, i + chunkSize))
+          await sleep(delayMs)
+          onProgress?.(Math.min(1, (i + chunkSize) / job.length))
+        }
+      } finally {
+        sending = false
+        if (pendingSign && connected) {
+          await write(pendingSign)
+          log('Firma enviada a la impresora')
+        }
+        pendingSign = null
       }
     },
   }
