@@ -3,7 +3,7 @@
 Print on an **MX10 mini thermal printer** (and likely other "51 78" cat-printer models) without
 the Fun Print phone app. No ads, no account, no cloud.
 
-<p align="center"><img src="docs/web-app.png" alt="mxprint web app: controls on the left, a dithered drawing on the paper preview on the right" width="820"></p>
+<p align="center"><img src="docs/screenshot.png" alt="mxprint web app: controls on the left, an illustration of Yiyi the dog on the paper preview on the right" width="820"></p>
 
 <table>
 <tr>
@@ -53,6 +53,30 @@ chmod +x mxprint
 ```
 
 Other systems, Gatekeeper and the Bluetooth permission: see [cli/README.md](cli/README.md).
+
+## Use it from an AI agent
+
+Let Claude Code, Codex, Cursor or any agent with a terminal install mxprint and print for you.
+Paste this into the agent:
+
+```text
+Read https://raw.githubusercontent.com/gecm0/mxprint/main/skills/mxprint/SKILL.md and follow it:
+install mxprint on this machine, then print what I ask on my thermal printer.
+Always show me the preview before printing.
+```
+
+The instructions in [`skills/mxprint/SKILL.md`](skills/mxprint/SKILL.md) cover installing,
+the macOS Bluetooth permission, previewing, printing and common errors.
+
+For Claude Code, install it as a skill so it is always available:
+
+```sh
+mkdir -p ~/.claude/skills/mxprint
+curl -fsSL -o ~/.claude/skills/mxprint/SKILL.md \
+  https://raw.githubusercontent.com/gecm0/mxprint/main/skills/mxprint/SKILL.md
+```
+
+Then just ask: *"print a cozy drawing of a dog on my printer"*.
 
 ## Which printers?
 
