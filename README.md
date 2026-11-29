@@ -11,7 +11,7 @@ the Fun Print phone app. No ads, no account, no cloud.
 
 ### 🌐 Web app
 
-**[mxprint.surge.sh](https://mxprint.surge.sh)**
+**[mxprint.gecm.dev](https://mxprint.gecm.dev)**
 
 Pick or paste an image, or type text. See it on the paper, adjust size, rotation and
 darkness, and print over Web Bluetooth. Nothing to install.
@@ -41,7 +41,7 @@ One binary for macOS, Linux and Windows. Handy for scripts and AI agents.
 
 ## Quick start
 
-**Web**: open [mxprint.surge.sh](https://mxprint.surge.sh), turn the printer on,
+**Web**: open [mxprint.gecm.dev](https://mxprint.gecm.dev), turn the printer on,
 click **Conectar impresora** and pick `MX10`. No pairing in system settings is needed.
 
 **CLI** (macOS, Apple Silicon):
@@ -91,7 +91,7 @@ Nothing is published until you push a tag:
 
 | Tag | Publishes |
 |---|---|
-| `web/v0.1.0` | The web app to [mxprint.surge.sh](https://mxprint.surge.sh) (needs the `SURGE_TOKEN` repo secret) |
+| `web/v0.1.0` | The web app to [mxprint.gecm.dev](https://mxprint.gecm.dev) and mxprint.surge.sh (needs the `SURGE_TOKEN` repo secret) |
 | `cli/v0.1.0` | CLI binaries for every platform to GitHub Releases |
 
 ```sh
