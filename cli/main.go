@@ -25,7 +25,7 @@ var version = "dev"
 
 func main() {
 	text := flag.String("text", "", `text to print ("-" reads stdin) instead of an image`)
-	size := flag.Float64("size", 32, "text size in px")
+	size := flag.Float64("size", 18, "text size in px (upstream defaults to 32)")
 	bold := flag.Bool("bold", false, "bold text")
 	align := flag.String("align", "", "left, center or right (default: left for text, center for images)")
 	rot := flag.Int("rotate", 0, "image rotation: 0, 90, 180 or 270 (clockwise)")
@@ -33,6 +33,7 @@ func main() {
 	dither := flag.Bool("dither", true, "dither images (text never is)")
 	brightness := flag.Int("brightness", 0, "-100..100")
 	darkness := flag.Int("darkness", 130, "0..200, drives density and energy")
+	feed := flag.Int("feed", 12, "blank lines to feed after the image, 8 lines = 1 mm (upstream sends 96)")
 	preview := flag.String("preview", "", "write the 1-bit result to this PNG and do not print")
 	name := flag.String("name", "MX10", "printer Bluetooth name")
 	chunk := flag.Int("chunk", 50, "bytes per write")
@@ -49,16 +50,16 @@ func main() {
 		return
 	}
 
-	if err := run(*text, *size, *bold, *align, *rot, *scale, *dither, *brightness, *darkness, *preview, *name, *chunk, *delay, *verbose); err != nil {
+	if err := run(*text, *size, *bold, *align, *rot, *scale, *dither, *brightness, *darkness, *feed, *preview, *name, *chunk, *delay, *verbose); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
 	}
 }
 
-func run(text string, size float64, bold bool, align string, rot, scale int, dither bool, brightness, darkness int,
+func run(text string, size float64, bold bool, align string, rot, scale int, dither bool, brightness, darkness, feed int,
 	preview, name string, chunk int, delay time.Duration, verbose bool) error {
-	if darkness < 0 || darkness > 200 || scale < 1 || scale > 100 || rot%90 != 0 || chunk < 1 {
-		return errors.New("darkness 0..200, scale 1..100, rotate multiple of 90, chunk >= 1")
+	if darkness < 0 || darkness > 200 || scale < 1 || scale > 100 || rot%90 != 0 || chunk < 1 || feed < 0 {
+		return errors.New("darkness 0..200, scale 1..100, rotate multiple of 90, chunk >= 1, feed >= 0")
 	}
 
 	var canvas *image.RGBA
@@ -102,7 +103,7 @@ func run(text string, size float64, bold bool, align string, rot, scale int, dit
 		fmt.Printf("preview %s: %d lines, %d mm of paper\n", preview, height, height/8)
 		return png.Encode(out, bitsImage(bits, height))
 	}
-	return printJob(name, buildJob(bits, height, darkness), chunk, delay, verbose)
+	return printJob(name, buildJob(bits, height, darkness, feed), chunk, delay, verbose)
 }
 
 var (

@@ -68,7 +68,8 @@ func packRow(bits []byte, y int) []byte {
 }
 
 // darkness 0..200 drives density (F2) and energy (AF), like the web app: the MX10 ignores F2 alone.
-func buildJob(bits []byte, height, darkness int) []byte {
+// feed is the number of blank lines after the image, split in two feeds like the app (8 lines = 1 mm).
+func buildJob(bits []byte, height, darkness, feed int) []byte {
 	energy := 6000 + darkness*70
 	var out []byte
 	for _, p := range [][]byte{cmdDensity(darkness), cmdStatus(), cmdQuality(4), cmdLatticeStart(), cmdEnergy(energy), cmdImageMode(), cmdSpeed(10)} {
@@ -77,7 +78,7 @@ func buildJob(bits []byte, height, darkness int) []byte {
 	for y := range height {
 		out = append(out, packet(0xa2, packRow(bits, y)...)...)
 	}
-	for _, p := range [][]byte{cmdSpeed(10), cmdFeed(48), cmdFeed(48), cmdLatticeEnd(), cmdStatus(), cmdStatus()} {
+	for _, p := range [][]byte{cmdSpeed(10), cmdFeed(feed / 2), cmdFeed(feed - feed/2), cmdLatticeEnd(), cmdStatus(), cmdStatus()} {
 		out = append(out, p...)
 	}
 	return out
