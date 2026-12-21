@@ -155,7 +155,7 @@ What matters on the MX10:
 - **Flow control**: the printer notifies `5178ae0101001070ff` (pause) and `5178ae0101000000ff` (resume).
 - **Darkness**: `F2` alone does nothing visible, so both tools set `F2 = darkness` and `AF = 6000 + darkness × 70`.
 - **Tail**: the app feeds 48 lines twice after the image, 12 mm of blank paper. The CLI takes `-feed`
-  and sends that many lines in two feeds, 22 by default.
+  and sends that many lines in two feeds, 42 by default.
 - **Anti-clone check**: some firmware sends `51 78 D6` with a 10-byte challenge and expects an
   HMAC-SHA256 answer (see `signResponse`). The tested MX10 never asked.
 

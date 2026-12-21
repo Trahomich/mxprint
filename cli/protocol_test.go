@@ -46,7 +46,7 @@ func TestFeed(t *testing.T) {
 	for _, c := range []struct {
 		feed   int
 		packet string
-	}{{96, "5178A10002003000F9FF"}, {22, "5178A10002000B0097FF"}, {12, "5178A100020006007EFF"}} {
+	}{{96, "5178A10002003000F9FF"}, {42, "5178A1000200150016FF"}, {22, "5178A10002000B0097FF"}, {12, "5178A100020006007EFF"}} {
 		job := fmt.Sprintf("%X", buildJob(bits, 1, 130, c.feed))
 		if !strings.Contains(job, c.packet+c.packet) {
 			t.Errorf("feed %d: tail %s not found in ...%s", c.feed, c.packet, job[max(0, len(job)-120):])

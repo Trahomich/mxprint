@@ -99,7 +99,7 @@ Text uses the Go fonts embedded in the binary: accents and ñ work, emoji do not
 | `-dither` | true | Floyd-Steinberg dithering for images. Text is never dithered |
 | `-brightness` | 0 | -100..100, applied before dithering |
 | `-darkness` | 130 | 0..200. Sets density (F2) and energy (AF = 6000 + darkness × 70) |
-| `-feed` | 22 | Blank lines fed after the image, as two feeds like the app. 8 lines = 1 mm (the app sends 96) |
+| `-feed` | 42 | Blank lines fed after the image, as two feeds like the app. 8 lines = 1 mm (the app sends 96) |
 | `-preview` | | Write the 1-bit result to this PNG and exit |
 | `-name` | MX10 | Printer Bluetooth name (case-insensitive) |
 | `-chunk` | 50 | Bytes per Bluetooth write |

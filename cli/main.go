@@ -33,7 +33,7 @@ func main() {
 	dither := flag.Bool("dither", true, "dither images (text never is)")
 	brightness := flag.Int("brightness", 0, "-100..100")
 	darkness := flag.Int("darkness", 130, "0..200, drives density and energy")
-	feed := flag.Int("feed", 22, "blank lines to feed after the image, 8 lines = 1 mm (upstream sends 96)")
+	feed := flag.Int("feed", 42, "blank lines to feed after the image, 8 lines = 1 mm (upstream sends 96)")
 	preview := flag.String("preview", "", "write the 1-bit result to this PNG and do not print")
 	name := flag.String("name", "MX10", "printer Bluetooth name")
 	chunk := flag.Int("chunk", 50, "bytes per write")
