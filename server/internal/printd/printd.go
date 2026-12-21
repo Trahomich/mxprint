@@ -221,6 +221,7 @@ func (e *Executor) attempt(ctx context.Context, job Job) (string, error) {
 	if e.Printer != "" {
 		args = append(args, "-name", e.Printer)
 	}
+	args = append(args, job.Options.args()...)
 	if job.Text != "" {
 		args = append(args, "-text", "-")
 	} else {
@@ -234,9 +235,9 @@ func (e *Executor) attempt(ctx context.Context, job Job) (string, error) {
 			return "", err
 		}
 		f.Close()
+		// The file goes last: mxprint's flag package stops at the first plain argument.
 		args = append(args, f.Name())
 	}
-	args = append(args, job.Options.args()...)
 
 	ctx, cancel := context.WithTimeout(ctx, e.Attempt)
 	defer cancel()

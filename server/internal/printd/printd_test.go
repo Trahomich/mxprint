@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -72,7 +73,7 @@ func TestTextJSON(t *testing.T) {
 	if code != 200 || !r.OK || !strings.HasSuffix(r.Output, "printed") {
 		t.Fatalf("got %d %+v", code, r)
 	}
-	if got, want := calls(t, log), "-name MX10 -text - -bold -feed 7\nhello\nworld"; got != want {
+	if got, want := calls(t, log), "-name MX10 -bold -feed 7 -text -\nhello\nworld"; got != want {
 		t.Errorf("mxprint was called with %q, want %q", got, want)
 	}
 }
@@ -82,7 +83,7 @@ func TestFormAndMultipart(t *testing.T) {
 	if code, r := post(t, srv, "", "text=hi&size=24", "application/x-www-form-urlencoded"); code != 200 || !r.OK {
 		t.Fatalf("form: got %d %+v", code, r)
 	}
-	if !strings.Contains(calls(t, log), "-text - -size 24\nhi") {
+	if !strings.Contains(calls(t, log), "-name MX10 -size 24 -text -\nhi") {
 		t.Errorf("form: mxprint was called with %q", calls(t, log))
 	}
 
@@ -98,8 +99,14 @@ func TestFormAndMultipart(t *testing.T) {
 	if code != 200 || !r.OK {
 		t.Fatalf("multipart: got %d %+v", code, r)
 	}
-	if last := calls(t, log)[len(calls(t, log))-40:]; !strings.Contains(last, "-dither=false") || strings.Contains(last, "-text") {
-		t.Errorf("multipart: mxprint was called with %q", last)
+	// The file has to be the last argument: mxprint's flag package stops at the first plain one.
+	i := strings.Index(calls(t, log), "-name MX10 -dither=false")
+	if i < 0 {
+		t.Fatalf("multipart: mxprint was called with %q", calls(t, log))
+	}
+	args, _, _ := strings.Cut(calls(t, log)[i:], "\n")
+	if !regexp.MustCompile(`^-name MX10 -dither=false \S+/mxprint-\d+$`).MatchString(args) {
+		t.Errorf("multipart: mxprint was called with %q", args)
 	}
 }
 
