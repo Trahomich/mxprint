@@ -56,7 +56,8 @@ printf 'Buy:\n- bread\n- milk' | mxprint -text -   # text from stdin
 
 Useful flags: `-scale 60` (% of the width), `-rotate 90`, `-align left|center|right`,
 `-dither=false` (for line art, logos and text-like images), `-brightness -100..100`,
-`-darkness 0..200` (default 130; raise it if the print is too light), `-name` (another printer name).
+`-darkness 0..200` (default 130; raise it if the print is too light), `-name` (another printer name),
+`-feed N` (blank lines fed after the image, 8 lines = 1 mm; default 42, lower it for less blank paper).
 
 Success prints `printed`. The paper is 48 mm printable (384 px), 8 px per mm.
 

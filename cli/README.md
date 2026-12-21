@@ -91,7 +91,7 @@ Text uses the Go fonts embedded in the binary: accents and ñ work, emoji do not
 | Flag | Default | Meaning |
 |---|---|---|
 | `-text` | | Text to print instead of an image. `-` reads stdin |
-| `-size` | 32 | Text size in px |
+| `-size` | 18 | Text size in px |
 | `-bold` | false | Bold text |
 | `-align` | left (text), center (image) | `left`, `center` or `right` |
 | `-rotate` | 0 | Image rotation, clockwise: 0, 90, 180, 270 |
@@ -99,10 +99,11 @@ Text uses the Go fonts embedded in the binary: accents and ñ work, emoji do not
 | `-dither` | true | Floyd-Steinberg dithering for images. Text is never dithered |
 | `-brightness` | 0 | -100..100, applied before dithering |
 | `-darkness` | 130 | 0..200. Sets density (F2) and energy (AF = 6000 + darkness × 70) |
+| `-feed` | 42 | Blank lines fed after the image, as two feeds like the app. 8 lines = 1 mm (the app sends 96) |
 | `-preview` | | Write the 1-bit result to this PNG and exit |
 | `-name` | MX10 | Printer Bluetooth name (case-insensitive) |
 | `-chunk` | 50 | Bytes per Bluetooth write |
-| `-delay` | 30ms | Pause after each write, same as the original app |
+| `-delay` | 10ms | Pause after each write. The app pauses 30 ms; on an MX10 10 ms prints without loss |
 | `-v` | false | Log every notification from the printer |
 | `-version` | | Print the version and exit |
 
@@ -126,6 +127,7 @@ Text uses the Go fonts embedded in the binary: accents and ñ work, emoji do not
 | Paper comes out blank | Paper roll loaded upside down: the thermal side must face the print head |
 | Paper feeds but lines are missing | Raise `-delay` (60ms) or lower `-chunk` (20) |
 | Too light / too dark | `-darkness`, 0..200 |
+| Blank paper after the print | Lower `-feed`: blank lines fed after the image, 8 lines = 1 mm |
 | `timeout enabling CentralManager` | macOS Bluetooth permission missing, see Install |
 | "Apple could not verify mxprint" | Unsigned binary in quarantine, see Install |
 | Anything else | Run with `-v` and look at what the printer answers |

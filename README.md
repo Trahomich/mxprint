@@ -54,6 +54,9 @@ chmod +x mxprint
 
 Other systems, Gatekeeper and the Bluetooth permission: see [cli/README.md](cli/README.md).
 
+**Over the network**: [`mxprintd`](server/README.md) takes text or an image over HTTP and hands it
+to `mxprint`, and serves the printer to AI agents as MCP tools; `mxkeep` keeps the printer awake.
+
 ## Use it from an AI agent
 
 Let Claude Code, Codex, Cursor or any agent with a terminal install mxprint and print for you.
@@ -151,9 +154,11 @@ speed, feed ×2, lattice end, status ×2.
 What matters on the MX10:
 
 - **BLE**: write to characteristic `ae01` (write-without-response only), notifications on `ae02`.
-- **Pacing**: 50-byte writes with a 30 ms pause, like the app. Without it the printer only feeds paper.
+- **Pacing**: 50-byte writes with a short pause after each (the app pauses 30 ms; without any pause the printer only feeds paper). The CLI pauses 10 ms.
 - **Flow control**: the printer notifies `5178ae0101001070ff` (pause) and `5178ae0101000000ff` (resume).
 - **Darkness**: `F2` alone does nothing visible, so both tools set `F2 = darkness` and `AF = 6000 + darkness × 70`.
+- **Tail**: the app feeds 48 lines twice after the image, 12 mm of blank paper. The CLI takes `-feed`
+  and sends that many lines in two feeds, 42 by default.
 - **Anti-clone check**: some firmware sends `51 78 D6` with a 10-byte challenge and expects an
   HMAC-SHA256 answer (see `signResponse`). The tested MX10 never asked.
 

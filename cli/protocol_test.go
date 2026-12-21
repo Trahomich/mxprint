@@ -30,13 +30,27 @@ func TestPackets(t *testing.T) {
 func TestJob(t *testing.T) {
 	bits := make([]byte, Width)
 	bits[0] = 1 // leftmost dot -> bit 0 of the first byte
-	job := fmt.Sprintf("%X", buildJob(bits, 1, 180))
+	job := fmt.Sprintf("%X", buildJob(bits, 1, 180, 96))
 	if !strings.HasPrefix(job, "5178F200020001B4") {
 		t.Errorf("density must lead the job: %s", job[:20])
 	}
 	i := strings.Index(job, "5178A2003000")
 	if job[i+12:i+14] != "01" {
 		t.Errorf("bit order: %s", job[i:i+20])
+	}
+}
+
+// The tail is two feeds of half the lines: the app's default (48 + 48) stays byte-identical.
+func TestFeed(t *testing.T) {
+	bits := make([]byte, Width)
+	for _, c := range []struct {
+		feed   int
+		packet string
+	}{{96, "5178A10002003000F9FF"}, {42, "5178A1000200150016FF"}, {22, "5178A10002000B0097FF"}, {12, "5178A100020006007EFF"}} {
+		job := fmt.Sprintf("%X", buildJob(bits, 1, 130, c.feed))
+		if !strings.Contains(job, c.packet+c.packet) {
+			t.Errorf("feed %d: tail %s not found in ...%s", c.feed, c.packet, job[max(0, len(job)-120):])
+		}
 	}
 }
 
