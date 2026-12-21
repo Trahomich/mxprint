@@ -35,3 +35,19 @@ jobs:
           cache-dependency-path: cli/go.sum
       - run: go vet ./...
       - run: go test ./...
+
+  server:
+    # Network printing: the print service, the keep-awake pinger and the MCP tools.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - run: go vet ./...
+      - run: go test ./...

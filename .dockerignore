@@ -1,0 +1,12 @@
+.git
+.github
+.vscode
+node_modules
+dist
+docs
+public
+src
+skills
+*.lock
+*.md
+.env

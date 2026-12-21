@@ -54,6 +54,9 @@ chmod +x mxprint
 
 Other systems, Gatekeeper and the Bluetooth permission: see [cli/README.md](cli/README.md).
 
+**Over the network**: [`mxprintd`](server/README.md) takes text or an image over HTTP and hands it
+to `mxprint`, and serves the printer to AI agents as MCP tools; `mxkeep` keeps the printer awake.
+
 ## Use it from an AI agent
 
 Let Claude Code, Codex, Cursor or any agent with a terminal install mxprint and print for you.

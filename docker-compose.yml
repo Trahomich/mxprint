@@ -1,0 +1,40 @@
+# mxprint on a Linux machine with Bluetooth: a print service and a keep-awake pinger.
+# The containers reach the host's Bluetooth (BlueZ) through the system bus socket, so BlueZ has
+# to run on the host: systemctl status bluetooth; bluetoothctl power on
+# Docker Desktop on macOS and Windows does not pass Bluetooth into containers.
+#
+#	cp .env.example .env   # set MXPRINTD_TOKEN
+#	docker compose up -d --build
+
+services:
+  printd:
+    build:
+      context: .
+      target: printd
+    image: mxprint/printd:local
+    ports:
+      - "8080:8080"
+    environment:
+      MXPRINTD_LISTEN: 0.0.0.0:8080
+      MXPRINTD_TOKEN: ${MXPRINTD_TOKEN:?set MXPRINTD_TOKEN in .env}
+      MXPRINTD_PRINTER: ${PRINTER_NAME:-MX10}
+    volumes:
+      - /run/dbus/system_bus_socket:/run/dbus/system_bus_socket
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  keep:
+    build:
+      context: .
+      target: keep
+    image: mxprint/keep:local
+    environment:
+      MXKEEP_NAME: ${PRINTER_NAME:-MX10}
+      MXKEEP_EVERY: ${KEEP_EVERY:-2m}
+    volumes:
+      - /run/dbus/system_bus_socket:/run/dbus/system_bus_socket
+    restart: unless-stopped
