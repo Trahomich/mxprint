@@ -246,8 +246,11 @@ func printJob(name string, job []byte, chunk int, delay time.Duration, verbose b
 	}
 
 	// buildJob sends 3 status requests (1 at the start, 2 at the end); the last reply means
-	// the printer got everything.
-	timeout := time.After(30 * time.Second)
+	// the printer got everything. The two at the end are the last bytes of the job, but the
+	// link may still hold much of it: a stack takes writes into its buffers faster than an old
+	// dongle sends them. So wait as long as the job can take to arrive over a slow link, 1 s per
+	// KB, on top of the half minute that is enough when the link has kept up.
+	timeout := time.After(30*time.Second + time.Duration(len(job))*time.Millisecond)
 	for got := 0; got < 3; {
 		select {
 		case <-statusReplies:
