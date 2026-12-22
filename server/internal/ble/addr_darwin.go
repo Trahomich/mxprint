@@ -10,8 +10,9 @@ import (
 	"tinygo.org/x/bluetooth"
 )
 
-// On macOS a printer keeps the same identifier across runs, so it can be connected by that
-// address without a scan.
+// On macOS a printer keeps the same identifier across runs and across connections, so it can be
+// connected by that address without a scan.
+const ScanFirst = false
 
 // Recall reads the address remembered in path.
 func Recall(path string) (bluetooth.Address, bool) {

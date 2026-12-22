@@ -63,15 +63,20 @@ func signResponse(challenge []byte) []byte {
 	return packet(0xd6, m.Sum(nil)...)
 }
 
+// ErrNotFound is what Look returns when the printer did not advertise during the scan.
+var ErrNotFound = errors.New("printer not seen")
+
 // Look runs one scan session: it waits up to max for the printer's advertisement, then stops the
 // scan. A new session is needed each time, because a stack reports each peripheral once per
 // session. It returns only when the scan has fully stopped, so the next session really starts.
-func (p *Printer) Look(max time.Duration) (bluetooth.Address, bool) {
+// An error other than ErrNotFound comes from the Bluetooth stack.
+func (p *Printer) Look(max time.Duration) (bluetooth.Address, error) {
 	found := make(chan bluetooth.ScanResult, 1)
 	scanDone := make(chan struct{})
 	stopDone := make(chan struct{})
+	var scanErr error // written before scanDone is closed
 	go func() {
-		p.adapter.Scan(func(a *bluetooth.Adapter, r bluetooth.ScanResult) {
+		scanErr = p.adapter.Scan(func(a *bluetooth.Adapter, r bluetooth.ScanResult) {
 			if strings.EqualFold(r.LocalName(), p.Name) {
 				select {
 				case found <- r:
@@ -91,16 +96,25 @@ func (p *Printer) Look(max time.Duration) (bluetooth.Address, bool) {
 		ok = false
 		p.adapter.StopScan()
 	}
-	<-scanDone
-	if ok {
-		// Wait for the callback's StopScan: starting a new scan before the stack has stopped
-		// the old one would stop the new scan instead (seen on macOS).
-		select {
-		case <-stopDone:
-		case <-time.After(2 * time.Second):
-		}
+	// A scan that does not stop would end every scan after it, so do not wait for it for ever.
+	select {
+	case <-scanDone:
+	case <-time.After(20 * time.Second):
+		return bluetooth.Address{}, errors.New("scan did not stop in 20 s")
 	}
-	return r.Address, ok
+	if !ok {
+		if scanErr != nil {
+			return bluetooth.Address{}, scanErr
+		}
+		return bluetooth.Address{}, ErrNotFound
+	}
+	// Wait for the callback's StopScan: starting a new scan before the stack has stopped the old
+	// one would stop the new scan instead (seen on macOS).
+	select {
+	case <-stopDone:
+	case <-time.After(2 * time.Second):
+	}
+	return r.Address, nil
 }
 
 // Ping connects, asks for status and disconnects. It returns once the reply is in (or on error).
