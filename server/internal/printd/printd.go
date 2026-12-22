@@ -158,7 +158,9 @@ type Executor struct {
 	// and the pause after each write. Zero values keep mxprint's own. BlueZ turns one write into
 	// one packet, and an old dongle sends 27 bytes of a packet at a time, two packets per
 	// connection interval, so writes that fill those packets exactly get half as much again out of
-	// such a link as mxprint's 50 bytes (2.2 against 1.5 KB/s on a CSR clone).
+	// such a link as mxprint's 50 bytes (2.2 against 1.5 KB/s on a CSR clone). The pause has to
+	// keep mxprint at the link's pace: BlueZ takes writes into buffers before they go over the
+	// air, and mxprint gives up waiting for the printer 30 s after its last write.
 	Chunk int
 	Delay string
 

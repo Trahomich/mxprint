@@ -43,10 +43,12 @@ services:
       MXPRINTD_PRINTER: ${PRINTER_NAME:-MX10}
       # BlueZ makes one packet of a write. A Bluetooth 4.0 dongle, such as the common CSR clone,
       # sends 27 bytes of a packet at a time, so 223 bytes fill its packets exactly and got half
-      # as much again out of the link as mxprint's 50 bytes. The pause made no measurable
-      # difference; this is the setting that was measured.
+      # as much again out of the link as mxprint's 50 bytes. The pause keeps mxprint at that
+      # link's pace, about 2.2 KB/s: writes go into buffers before they go over the air, and a
+      # job that outruns the link is cut off when mxprint stops waiting for the printer after
+      # 30 s (a 300 KB sheet lost two thirds that way with a 1 ms pause).
       MXPRINTD_CHUNK: "223"
-      MXPRINTD_DELAY: 1ms
+      MXPRINTD_DELAY: 100ms
     volumes:
       - dbus:/run/dbus:ro
     depends_on: [bluez]

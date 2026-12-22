@@ -111,8 +111,8 @@ two minutes. The pinger and the print service recover on their own.
 | `MXPRINTD_TOKEN` | empty | Secret for `Authorization: Bearer ...`. Empty means no auth |
 | `MXPRINT_BIN` | `mxprint` | The `mxprint` binary |
 | `MXPRINTD_PRINTER` | empty | Bluetooth name of the printer, empty for the `mxprint` default |
-| `MXPRINTD_CHUNK` | `0` | Bytes per write for jobs that set no `chunk`. `0` keeps mxprint's 50. The compose files set 223: BlueZ makes one packet of a write, and a Bluetooth 4.0 dongle sends 27 bytes of a packet at a time, so this fills its packets exactly (2.2 against 1.5 KB/s on a CSR clone; the pause made no difference) |
-| `MXPRINTD_DELAY` | empty | Pause after each write for jobs that set no `delay`, such as `10ms`. Empty keeps mxprint's 10 ms. The compose files set `1ms`, the setting that was measured |
+| `MXPRINTD_CHUNK` | `0` | Bytes per write for jobs that set no `chunk`. `0` keeps mxprint's 50. The compose files set 223: BlueZ makes one packet of a write, and a Bluetooth 4.0 dongle sends 27 bytes of a packet at a time, so this fills its packets exactly (2.2 against 1.5 KB/s on a CSR clone) |
+| `MXPRINTD_DELAY` | empty | Pause after each write for jobs that set no `delay`, such as `10ms`. Empty keeps mxprint's 10 ms. The compose files set `100ms`, which keeps mxprint at the pace of such a link: BlueZ takes writes into buffers before they go over the air, and mxprint gives up waiting for the printer 30 s after the last write, so a job that outruns the link is cut off |
 | `MXPRINT_URL`, `MXPRINT_TOKEN` | `http://127.0.0.1:8080`, empty | Where `mxprint-mcp` finds the service |
 | `MXKEEP_NAME` | `MX10` | Bluetooth name of the printer |
 | `MXKEEP_EVERY` | `2m` | Pause between pings. The printer falls asleep a few minutes after its last contact |
