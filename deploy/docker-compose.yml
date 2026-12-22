@@ -1,0 +1,50 @@
+# Everything in containers, on a Linux machine with a Bluetooth adapter and Docker: the print
+# service, the keep-awake pinger, and BlueZ for them. The host needs no Bluetooth stack.
+#
+#	./build.sh user@host                      # build the binaries, copy this folder to ~/mxprint
+#	cd ~/mxprint && cp .env.example .env      # set MXPRINTD_TOKEN
+#	docker compose up -d --build
+
+services:
+  bluez:
+    build:
+      context: .
+      dockerfile: bluez.Dockerfile
+    image: mxprint/bluez:local
+    # The adapter belongs to the host's network namespace and wants full privileges.
+    network_mode: host
+    privileged: true
+    volumes:
+      - dbus:/run/dbus
+    restart: unless-stopped
+
+  keep:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: mxprint/apps:local
+    command: ["mxkeep"]
+    environment:
+      MXKEEP_NAME: ${PRINTER_NAME:-MX10}
+      MXKEEP_EVERY: ${KEEP_EVERY:-2m}
+    volumes:
+      - dbus:/run/dbus:ro
+    depends_on: [bluez]
+    restart: unless-stopped
+
+  printd:
+    image: mxprint/apps:local
+    command: ["mxprintd"]
+    ports:
+      - "8080:8080"
+    environment:
+      MXPRINTD_LISTEN: 0.0.0.0:8080
+      MXPRINTD_TOKEN: ${MXPRINTD_TOKEN:?set MXPRINTD_TOKEN in .env}
+      MXPRINTD_PRINTER: ${PRINTER_NAME:-MX10}
+    volumes:
+      - dbus:/run/dbus:ro
+    depends_on: [bluez]
+    restart: unless-stopped
+
+volumes:
+  dbus:

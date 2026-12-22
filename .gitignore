@@ -25,3 +25,6 @@ dist-ssr
 
 # Go CLI binary
 cli/mxprint
+
+# Prebuilt binaries for deploy/
+deploy/bin/

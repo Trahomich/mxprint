@@ -79,6 +79,23 @@ docker compose up -d --build
 
 Both containers run as root, because BlueZ only talks to root and to the `bluetooth` group.
 
+### Host without Bluetooth: `deploy/`
+
+[`deploy/`](../deploy/) runs everything in containers, BlueZ included, so the host needs only
+Docker, a Bluetooth adapter and a user in the `docker` group. The BlueZ container is privileged and
+uses the host's network namespace; the pinger and the print service reach it through a shared
+D-Bus volume.
+
+```sh
+deploy/build.sh user@host              # build the binaries, copy deploy/ to ~/mxprint on the host
+cd ~/mxprint && cp .env.example .env   # there: set MXPRINTD_TOKEN
+docker compose up -d --build
+```
+
+The adapter has to receive Bluetooth LE advertisements: `docker compose exec bluez bluetoothctl
+scan on` should list the devices around. Counterfeit CSR dongles, which the kernel log calls
+`Unbranded CSR clone detected`, are known not to.
+
 ## Settings
 
 | Variable | Default | Meaning |
