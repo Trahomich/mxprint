@@ -96,6 +96,13 @@ The adapter has to receive Bluetooth LE advertisements, and the printer sends th
 is on. A counterfeit CSR dongle (the kernel log says `Unbranded CSR clone detected`) is enough:
 scanning, connecting and printing were tested with one.
 
+Such a dongle has one weakness. When a connection to the printer drops half-way, the kernel can hit
+a bug in its Bluetooth stack and kill `bluetoothd`; after that every scan is refused
+(`hci0: Opcode 0x200b failed: -16` in the kernel log) until the adapter is switched off and on
+again. The BlueZ container does that by itself: it restarts when `bluetoothd` dies, starts with a
+power cycle, and a watchdog power-cycles the adapter when the kernel log shows two refused scans in
+two minutes. The pinger and the print service recover on their own.
+
 ## Settings
 
 | Variable | Default | Meaning |
@@ -106,6 +113,6 @@ scanning, connecting and printing were tested with one.
 | `MXPRINTD_PRINTER` | empty | Bluetooth name of the printer, empty for the `mxprint` default |
 | `MXPRINT_URL`, `MXPRINT_TOKEN` | `http://127.0.0.1:8080`, empty | Where `mxprint-mcp` finds the service |
 | `MXKEEP_NAME` | `MX10` | Bluetooth name of the printer |
-| `MXKEEP_EVERY` | `2m` | Pause between pings. The printer sleeps about five minutes after its last contact |
-| `MXKEEP_RETRY` | `45s` | Pause before trying again when the printer does not answer |
+| `MXKEEP_EVERY` | `2m` | Pause between pings. The printer falls asleep a few minutes after its last contact |
+| `MXKEEP_RETRY` | `45s` | Pause between scans while the printer is not seen |
 | `MXKEEP_BLIND` | `30m` | Scan this long for the printer, then exit so a supervisor restarts it |

@@ -13,7 +13,8 @@ ls -la deploy/bin
 
 host=$1
 ssh "$host" 'mkdir -p ~/mxprint'
-# COPYFILE_DISABLE keeps macOS tar from adding "._" files.
-COPYFILE_DISABLE=1 tar -cf - -C deploy bin Dockerfile bluez.Dockerfile bluez-entrypoint.sh docker-compose.yml .env.example build.sh |
-	ssh "$host" 'tar -xf - -C ~/mxprint'
+# COPYFILE_DISABLE keeps macOS tar from adding "._" files, --no-xattrs its extended headers;
+# -m on the way in drops timestamps that are in the future when clocks differ.
+COPYFILE_DISABLE=1 tar --no-xattrs -cf - -C deploy bin Dockerfile bluez.Dockerfile bluez-entrypoint.sh docker-compose.yml .env.example build.sh |
+	ssh "$host" 'tar -xmxf - -C ~/mxprint'
 echo "copied to ~/mxprint on $host. There: cp -n .env.example .env, set MXPRINTD_TOKEN, docker compose up -d --build"
