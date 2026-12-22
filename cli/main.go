@@ -144,7 +144,25 @@ func printJob(name string, job []byte, chunk int, delay time.Duration, verbose b
 			"busy with another connection: close the web app tab and the phone app. Then try again", name)
 	}
 
-	dev, err := adapter.Connect(result.Address, bluetooth.ConnectionParams{})
+	// With BlueZ the connect can wait for a signal that never comes: seen when the link came up
+	// after BlueZ had already given up on it. So it gets a limit; the print service answers this
+	// error by trying again a moment later.
+	type connected struct {
+		dev bluetooth.Device
+		err error
+	}
+	done := make(chan connected, 1)
+	go func() {
+		d, e := adapter.Connect(result.Address, bluetooth.ConnectionParams{})
+		done <- connected{d, e}
+	}()
+	var dev bluetooth.Device
+	select {
+	case c := <-done:
+		dev, err = c.dev, c.err
+	case <-time.After(20 * time.Second):
+		return errors.New("connect: timeout on Connect")
+	}
 	if err != nil {
 		return fmt.Errorf("connect: %w", err)
 	}

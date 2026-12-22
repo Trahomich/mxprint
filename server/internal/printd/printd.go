@@ -150,7 +150,7 @@ type Executor struct {
 	Printer   string        // Bluetooth name of the printer, "" for the mxprint default
 	Retries   int           // extra attempts while the printer will not take a connection yet
 	RetryWait time.Duration // pause between those attempts
-	Attempt   time.Duration // time limit for one attempt
+	Attempt   time.Duration // time limit for one attempt, plus 1 s per KB of the job
 	QueueWait time.Duration // how long a job waits for the printer to be free
 	MaxImage  int64         // largest image accepted, in bytes
 
@@ -273,7 +273,9 @@ func (e *Executor) attempt(ctx context.Context, job Job) (string, error) {
 		args = append(args, f.Name())
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, e.Attempt)
+	// mxprint waits for the printer for as long as the job can take to arrive, 1 s per KB on top
+	// of its own half minute, so the attempt gets the same per KB on top of its limit.
+	ctx, cancel := context.WithTimeout(ctx, e.Attempt+time.Duration((len(job.Text)+len(job.Image))/1024)*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, e.Bin, args...)
 	if job.Text != "" {
