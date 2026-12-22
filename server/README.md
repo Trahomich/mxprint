@@ -92,9 +92,9 @@ cd ~/mxprint && cp .env.example .env   # there: set MXPRINTD_TOKEN
 docker compose up -d --build
 ```
 
-The adapter has to receive Bluetooth LE advertisements: `docker compose exec bluez bluetoothctl
-scan on` should list the devices around. Counterfeit CSR dongles, which the kernel log calls
-`Unbranded CSR clone detected`, are known not to.
+The adapter has to receive Bluetooth LE advertisements, and the printer sends them only while it
+is on. A counterfeit CSR dongle (the kernel log says `Unbranded CSR clone detected`) is enough:
+scanning, connecting and printing were tested with one.
 
 ## Settings
 
