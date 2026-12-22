@@ -41,6 +41,12 @@ services:
       MXPRINTD_LISTEN: 0.0.0.0:8080
       MXPRINTD_TOKEN: ${MXPRINTD_TOKEN:?set MXPRINTD_TOKEN in .env}
       MXPRINTD_PRINTER: ${PRINTER_NAME:-MX10}
+      # BlueZ makes one packet of a write. A Bluetooth 4.0 dongle, such as the common CSR clone,
+      # sends 27 bytes of a packet at a time, so 223 bytes fill its packets exactly and got half
+      # as much again out of the link as mxprint's 50 bytes. The pause made no measurable
+      # difference; this is the setting that was measured.
+      MXPRINTD_CHUNK: "223"
+      MXPRINTD_DELAY: 1ms
     volumes:
       - dbus:/run/dbus:ro
     depends_on: [bluez]

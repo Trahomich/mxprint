@@ -14,7 +14,8 @@ import (
 	"time"
 )
 
-// Options are the mxprint flags a job may set. A nil field keeps the mxprint default.
+// Options are the mxprint flags a job may set. A nil field keeps the service default, which is
+// mxprint's own unless the service was given a chunk and a delay.
 type Options struct {
 	Size       *float64 `json:"size,omitempty"`
 	Bold       *bool    `json:"bold,omitempty"`
@@ -25,6 +26,8 @@ type Options struct {
 	Brightness *int     `json:"brightness,omitempty"`
 	Darkness   *int     `json:"darkness,omitempty"`
 	Feed       *int     `json:"feed,omitempty"`
+	Chunk      *int     `json:"chunk,omitempty"` // bytes per write to the printer
+	Delay      *string  `json:"delay,omitempty"` // pause after each write, such as "10ms"
 }
 
 // Job is one print: Text, or Image (PNG, JPEG, GIF or WebP) with a file name for the log.
@@ -70,6 +73,14 @@ func (o Options) validate() error {
 	if o.Feed != nil && *o.Feed < 0 {
 		return invalidf("feed must be 0 or more")
 	}
+	if o.Chunk != nil && *o.Chunk < 1 {
+		return invalidf("chunk must be 1 or more")
+	}
+	if o.Delay != nil {
+		if d, err := time.ParseDuration(*o.Delay); err != nil || d < 0 {
+			return invalidf("delay must be a duration such as 10ms")
+		}
+	}
 	return nil
 }
 
@@ -101,6 +112,12 @@ func (o Options) args() []string {
 	}
 	if o.Feed != nil {
 		args = append(args, "-feed", fmt.Sprint(*o.Feed))
+	}
+	if o.Chunk != nil {
+		args = append(args, "-chunk", fmt.Sprint(*o.Chunk))
+	}
+	if o.Delay != nil {
+		args = append(args, "-delay", *o.Delay)
 	}
 	return args
 }
@@ -136,6 +153,14 @@ type Executor struct {
 	Attempt   time.Duration // time limit for one attempt
 	QueueWait time.Duration // how long a job waits for the printer to be free
 	MaxImage  int64         // largest image accepted, in bytes
+
+	// Defaults for jobs that set no chunk or delay of their own: bytes per write to the printer,
+	// and the pause after each write. Zero values keep mxprint's own. BlueZ turns one write into
+	// one packet, and an old dongle sends 27 bytes of a packet at a time, two packets per
+	// connection interval, so writes that fill those packets exactly get half as much again out of
+	// such a link as mxprint's 50 bytes (2.2 against 1.5 KB/s on a CSR clone).
+	Chunk int
+	Delay string
 
 	sem   chan struct{}
 	mu    sync.Mutex
@@ -220,6 +245,13 @@ func (e *Executor) attempt(ctx context.Context, job Job) (string, error) {
 	args := []string{}
 	if e.Printer != "" {
 		args = append(args, "-name", e.Printer)
+	}
+	// The service's defaults come first. A job's own flags follow, and in mxprint the last one wins.
+	if e.Chunk > 0 {
+		args = append(args, "-chunk", fmt.Sprint(e.Chunk))
+	}
+	if e.Delay != "" {
+		args = append(args, "-delay", e.Delay)
 	}
 	args = append(args, job.Options.args()...)
 	if job.Text != "" {

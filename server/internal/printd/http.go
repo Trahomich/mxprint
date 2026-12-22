@@ -36,7 +36,8 @@ type response struct {
 //	GET  /healthz   status counters
 //	POST /print     JSON {"text": "..."} or {"image_base64": "...", "name": "logo.png"}, plus
 //	                any option (size, bold, align, rotate, scale, dither, brightness, darkness,
-//	                feed); or a form: a text field, or an image file field, plus the same options.
+//	                feed, chunk, delay); or a form: a text field, or an image file field, plus the
+//	                same options.
 func Handler(e *Executor, token string, mcp http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -164,7 +165,7 @@ func optionsFromFields(get func(string) string) (Options, error) {
 		}
 		o.Dither = &b
 	}
-	ints := map[string]**int{"rotate": &o.Rotate, "scale": &o.Scale, "brightness": &o.Brightness, "darkness": &o.Darkness, "feed": &o.Feed}
+	ints := map[string]**int{"rotate": &o.Rotate, "scale": &o.Scale, "brightness": &o.Brightness, "darkness": &o.Darkness, "feed": &o.Feed, "chunk": &o.Chunk}
 	for name, to := range ints {
 		if v := get(name); v != "" {
 			n, err := strconv.Atoi(v)
@@ -173,6 +174,9 @@ func optionsFromFields(get func(string) string) (Options, error) {
 			}
 			*to = &n
 		}
+	}
+	if v := get("delay"); v != "" {
+		o.Delay = &v
 	}
 	return o, nil
 }

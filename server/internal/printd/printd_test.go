@@ -110,6 +110,32 @@ func TestFormAndMultipart(t *testing.T) {
 	}
 }
 
+func TestTransferOptions(t *testing.T) {
+	e, srv, log := newService(t, "", 0)
+	e.Chunk, e.Delay = 223, "1ms"
+	if code, r := post(t, srv, "", `{"text":"hi"}`, "application/json"); code != 200 || !r.OK {
+		t.Fatalf("got %d %+v", code, r)
+	}
+	if got, want := calls(t, log), "-name MX10 -chunk 223 -delay 1ms -text -\nhi"; got != want {
+		t.Errorf("mxprint was called with %q, want %q", got, want)
+	}
+
+	// A job's own values come last; in mxprint the last flag wins.
+	rest := "-chunk 50 -delay 10ms -text -\nhi"
+	if code, r := post(t, srv, "", `{"text":"hi","chunk":50,"delay":"10ms"}`, "application/json"); code != 200 || !r.OK {
+		t.Fatalf("json with its own values: got %d %+v", code, r)
+	}
+	if got := calls(t, log); !strings.HasSuffix(got, "-name MX10 -chunk 223 -delay 1ms "+rest) {
+		t.Errorf("json with its own values: mxprint was called with %q", got)
+	}
+	if code, r := post(t, srv, "", "text=hi&chunk=50&delay=10ms", "application/x-www-form-urlencoded"); code != 200 || !r.OK {
+		t.Fatalf("form with its own values: got %d %+v", code, r)
+	}
+	if got := calls(t, log); !strings.HasSuffix(got, "-name MX10 -chunk 223 -delay 1ms "+rest) {
+		t.Errorf("form with its own values: mxprint was called with %q", got)
+	}
+}
+
 func TestRetryThenSuccess(t *testing.T) {
 	e, srv, _ := newService(t, "", 2)
 	code, r := post(t, srv, "", `{"text":"hi"}`, "application/json")
@@ -138,6 +164,9 @@ func TestBadRequests(t *testing.T) {
 		{"wrong", `{"text":"hi"}`},
 		{"secret", `{"text":"hi","align":"middle"}`},
 		{"secret", `{"feed":-1}`},
+		{"secret", `{"text":"hi","chunk":0}`},
+		{"secret", `{"text":"hi","delay":"soon"}`},
+		{"secret", `{"text":"hi","delay":"-1s"}`},
 		{"secret", `{"text":"hi","image_base64":"!!"}`},
 		{"secret", `{}`},
 		{"secret", `not json`},
