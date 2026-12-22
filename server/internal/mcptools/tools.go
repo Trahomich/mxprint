@@ -28,13 +28,13 @@ const maxImage = 20 << 20
 const Instructions = "A thermal receipt printer: 48 mm paper, black dots on white. " +
 	"It prints only black and white and turns colours into black and white by brightness, so " +
 	"light colours vanish and a dark background prints as a solid black square; convert such " +
-	"images first. Text is 18 px by default (8 px are 1 mm) and wraps by itself. " +
+	"images first. Text is 20 px by default (8 px are 1 mm) and wraps by itself. " +
 	"The printer sleeps about five minutes after its last contact and cannot be woken remotely: " +
 	"when a print fails with MX10 not found, ask the user to turn the printer on and try again."
 
 type TextInput struct {
 	Text     string   `json:"text" jsonschema:"text to print; a new line starts a new line on the paper,required"`
-	Size     *float64 `json:"size,omitempty" jsonschema:"text size in px, default 18"`
+	Size     *float64 `json:"size,omitempty" jsonschema:"text size in px, default 20"`
 	Bold     *bool    `json:"bold,omitempty" jsonschema:"bold text"`
 	Align    string   `json:"align,omitempty" jsonschema:"left (default), center or right"`
 	Feed     *int     `json:"feed,omitempty" jsonschema:"blank lines fed after the text, 8 lines are 1 mm, default 42"`

@@ -25,7 +25,7 @@ var version = "dev"
 
 func main() {
 	text := flag.String("text", "", `text to print ("-" reads stdin) instead of an image`)
-	size := flag.Float64("size", 18, "text size in px (upstream defaults to 32)")
+	size := flag.Float64("size", 20, "text size in px (upstream defaults to 32)")
 	bold := flag.Bool("bold", false, "bold text")
 	align := flag.String("align", "", "left, center or right (default: left for text, center for images)")
 	rot := flag.Int("rotate", 0, "image rotation: 0, 90, 180 or 270 (clockwise)")

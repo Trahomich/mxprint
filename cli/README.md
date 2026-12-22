@@ -91,7 +91,7 @@ Text uses the Go fonts embedded in the binary: accents and ñ work, emoji do not
 | Flag | Default | Meaning |
 |---|---|---|
 | `-text` | | Text to print instead of an image. `-` reads stdin |
-| `-size` | 18 | Text size in px |
+| `-size` | 20 | Text size in px |
 | `-bold` | false | Bold text |
 | `-align` | left (text), center (image) | `left`, `center` or `right` |
 | `-rotate` | 0 | Image rotation, clockwise: 0, 90, 180, 270 |
