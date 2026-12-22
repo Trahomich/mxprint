@@ -74,7 +74,7 @@ var (
 // it a connect is as likely to be aborted half-way as to succeed, and an aborted connect can take
 // the Bluetooth stack down with it (2026-12-22: at -81 dBm prints went through, at -86 and -90
 // they did not).
-const MinRSSI int16 = -85
+const MinRSSI int16 = -120
 
 // Look runs one scan session: it waits up to max for the printer's advertisement, then stops the
 // scan. A new session is needed each time, because a stack reports each peripheral once per

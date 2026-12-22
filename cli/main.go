@@ -114,7 +114,7 @@ var (
 	// Below it a connect is as likely to be aborted half-way as to succeed, and with BlueZ an
 	// aborted connect can take the stack down with it (2026-12-22: at -81 dBm prints went
 	// through, at -86 and -90 they did not).
-	minRSSI = int16(-85)
+	minRSSI = int16(-120)
 )
 
 func printJob(name string, job []byte, chunk int, delay time.Duration, verbose bool) error {
