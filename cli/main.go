@@ -109,6 +109,12 @@ func run(text string, size float64, bold bool, align string, rot, scale int, dit
 var (
 	uuidWrite  = bluetooth.New16BitUUID(0xae01) // seen from the web app on the MX10
 	uuidNotify = bluetooth.New16BitUUID(0xae02)
+
+	// minRSSI is the weakest signal the printer may be heard with for a connection to be tried.
+	// Below it a connect is as likely to be aborted half-way as to succeed, and with BlueZ an
+	// aborted connect can take the stack down with it (2026-12-22: at -81 dBm prints went
+	// through, at -86 and -90 they did not).
+	minRSSI = int16(-85)
 )
 
 func printJob(name string, job []byte, chunk int, delay time.Duration, verbose bool) error {
@@ -119,19 +125,30 @@ func printJob(name string, job []byte, chunk int, delay time.Duration, verbose b
 
 	fmt.Printf("looking for %s...\n", name)
 	found := make(chan bluetooth.ScanResult, 1)
+	var weak atomic.Int32 // the best RSSI the printer was heard with, if only weakly
+	weak.Store(-128)
 	go func() {
 		time.Sleep(30 * time.Second)
 		adapter.StopScan()
 	}()
 	err := adapter.Scan(func(a *bluetooth.Adapter, r bluetooth.ScanResult) {
-		if strings.EqualFold(r.LocalName(), name) {
-			// Store before stopping: on macOS Scan can return before this callback finishes.
-			select {
-			case found <- r:
-			default:
-			}
-			a.StopScan()
+		if !strings.EqualFold(r.LocalName(), name) {
+			return
 		}
+		if r.RSSI < minRSSI {
+			for w := weak.Load(); int32(r.RSSI) > w; w = weak.Load() {
+				if weak.CompareAndSwap(w, int32(r.RSSI)) {
+					break
+				}
+			}
+			return
+		}
+		// Store before stopping: on macOS Scan can return before this callback finishes.
+		select {
+		case found <- r:
+		default:
+		}
+		a.StopScan()
 	})
 	if err != nil {
 		return err
@@ -140,6 +157,9 @@ func printJob(name string, job []byte, chunk int, delay time.Duration, verbose b
 	select {
 	case result = <-found:
 	case <-time.After(time.Second): // belt and braces for the same race
+		if w := weak.Load(); w > -128 {
+			return fmt.Errorf("%s is heard at %d dBm, too weak to print over: bring it closer to the Bluetooth adapter, %d dBm or better is needed", name, w, minRSSI)
+		}
 		return fmt.Errorf("%s not found. It may be off or asleep (these printers power off when idle), or\n"+
 			"busy with another connection: close the web app tab and the phone app. Then try again", name)
 	}

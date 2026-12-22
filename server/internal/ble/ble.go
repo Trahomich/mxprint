@@ -63,28 +63,46 @@ func signResponse(challenge []byte) []byte {
 	return packet(0xd6, m.Sum(nil)...)
 }
 
-// ErrNotFound is what Look returns when the printer did not advertise during the scan.
-var ErrNotFound = errors.New("printer not seen")
+var (
+	// ErrNotFound is what Look returns when the printer did not advertise during the scan.
+	ErrNotFound = errors.New("printer not seen")
+	// ErrWeak is what Look returns when the printer was only heard too weakly to connect to.
+	ErrWeak = errors.New("printer heard too weakly to connect")
+)
+
+// MinRSSI is the weakest signal the printer may be heard with for a connection to be tried. Below
+// it a connect is as likely to be aborted half-way as to succeed, and an aborted connect can take
+// the Bluetooth stack down with it (2026-12-22: at -81 dBm prints went through, at -86 and -90
+// they did not).
+const MinRSSI int16 = -85
 
 // Look runs one scan session: it waits up to max for the printer's advertisement, then stops the
 // scan. A new session is needed each time, because a stack reports each peripheral once per
 // session. It returns only when the scan has fully stopped, so the next session really starts.
-// An error other than ErrNotFound comes from the Bluetooth stack.
+// An error other than ErrNotFound comes from the Bluetooth stack, or is ErrWeak.
 func (p *Printer) Look(max time.Duration) (bluetooth.Address, error) {
 	found := make(chan bluetooth.ScanResult, 1)
 	scanDone := make(chan struct{})
 	stopDone := make(chan struct{})
-	var scanErr error // written before scanDone is closed
+	var scanErr error   // written before scanDone is closed
+	weak := int16(-128) // the best RSSI the printer was heard with, when only weakly
 	go func() {
 		scanErr = p.adapter.Scan(func(a *bluetooth.Adapter, r bluetooth.ScanResult) {
-			if strings.EqualFold(r.LocalName(), p.Name) {
-				select {
-				case found <- r:
-				default:
-				}
-				a.StopScan()
-				close(stopDone)
+			if !strings.EqualFold(r.LocalName(), p.Name) {
+				return
 			}
+			if r.RSSI < MinRSSI {
+				if r.RSSI > weak {
+					weak = r.RSSI
+				}
+				return
+			}
+			select {
+			case found <- r:
+			default:
+			}
+			a.StopScan()
+			close(stopDone)
 		})
 		close(scanDone)
 	}()
@@ -105,6 +123,9 @@ func (p *Printer) Look(max time.Duration) (bluetooth.Address, error) {
 	if !ok {
 		if scanErr != nil {
 			return bluetooth.Address{}, scanErr
+		}
+		if weak > -128 {
+			return bluetooth.Address{}, fmt.Errorf("%w: %d dBm, need %d or better", ErrWeak, weak, MinRSSI)
 		}
 		return bluetooth.Address{}, ErrNotFound
 	}

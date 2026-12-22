@@ -65,8 +65,8 @@ func fatal(err error) bool {
 // reporting scan results to a process that scans too often. It says so only when the printer is
 // not seen at once.
 func acquire(p *ble.Printer, name string, retry, blindFor time.Duration) (bluetooth.Address, error) {
-	announced := false
-	refused := 0 // scans in a row that the stack did not run
+	announced := false // the printer's absence was logged, as missing or as too weak
+	refused := 0       // scans in a row that the stack did not run
 	for start, misses := time.Now(), 0; ; misses++ {
 		addr, err := p.Look(10 * time.Second)
 		if err == nil {
@@ -76,9 +76,18 @@ func acquire(p *ble.Printer, name string, retry, blindFor time.Duration) (blueto
 			return addr, nil
 		}
 		pause := retry
-		if errors.Is(err, ble.ErrNotFound) {
+		switch {
+		case errors.Is(err, ble.ErrNotFound):
 			refused = 0
-		} else {
+		case errors.Is(err, ble.ErrWeak):
+			// To connect now would be as likely to fail as to work, and a failure can take the
+			// Bluetooth stack down. Say so once and keep listening.
+			refused = 0
+			if !announced {
+				logf("%v; bring it closer or wait", err)
+				announced = true
+			}
+		default:
 			// The stack did not scan at all, which is not the printer being off. That is often a
 			// matter of a moment, for instance while the adapter is being reset, so try again
 			// soon.
